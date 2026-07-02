@@ -1,0 +1,246 @@
+@{
+    Layout = "_Layout";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h3 class="fw-bold m-0"><i class="fa-solid fa-layer-group me-2"></i> CRM Lead Pipelines</h3>
+    <button class="btn btn-primary" onclick="openLeadModal()">
+        <i class="fa-solid fa-plus me-2"></i> Register New Lead
+    </button>
+</div>
+
+<!-- CRM Pipeline Overview Dashboard Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="glass-card py-3 d-flex align-items-center justify-content-between border-left-blue" style="border-left: 4px solid #3498db;">
+            <div>
+                <span class="text-muted small fw-bold text-uppercase d-block">New Inquiries</span>
+                <span class="fs-4 fw-extrabold" id="cntNewLeads">0</span>
+            </div>
+            <i class="fa-solid fa-star text-primary fs-3"></i>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card py-3 d-flex align-items-center justify-content-between border-left-yellow" style="border-left: 4px solid #f1c40f;">
+            <div>
+                <span class="text-muted small fw-bold text-uppercase d-block">Contacted / Active</span>
+                <span class="fs-4 fw-extrabold" id="cntContactedLeads">0</span>
+            </div>
+            <i class="fa-solid fa-phone text-warning fs-3"></i>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card py-3 d-flex align-items-center justify-content-between border-left-green" style="border-left: 4px solid #2ecc71;">
+            <div>
+                <span class="text-muted small fw-bold text-uppercase d-block">Qualified Opportunities</span>
+                <span class="fs-4 fw-extrabold" id="cntQualifiedLeads">0</span>
+            </div>
+            <i class="fa-solid fa-square-check text-success fs-3"></i>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="glass-card py-3 d-flex align-items-center justify-content-between border-left-red" style="border-left: 4px solid #e74c3c;">
+            <div>
+                <span class="text-muted small fw-bold text-uppercase d-block">Lost Leads</span>
+                <span class="fs-4 fw-extrabold" id="cntLostLeads">0</span>
+            </div>
+            <i class="fa-solid fa-triangle-exclamation text-danger fs-3"></i>
+        </div>
+    </div>
+</div>
+
+<div class="glass-card">
+    <div class="table-responsive">
+        <table id="leadTable" class="table align-middle border-light w-100">
+            <thead>
+                <tr class="text-muted">
+                    <th>Contact Name</th>
+                    <th>Company Name</th>
+                    <th>Phone</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th>Interest Description</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Popup for New Lead Registration -->
+<div class="modal fade" id="leadModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Capture CRM Lead</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="leadForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">CONTACT PERSON NAME</label>
+                            <input type="text" id="contactPerson" class="form-control" placeholder="Robert Downey" required />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">COMPANY NAME / FIRM</label>
+                            <input type="text" id="companyName" class="form-control" placeholder="Stark Industries" />
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">PHONE NUMBER</label>
+                            <input type="text" id="phone" class="form-control" placeholder="+91 9999988888" required />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">EMAIL ADDRESS</label>
+                            <input type="email" id="email" class="form-control" placeholder="robert@stark.com" />
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold">INQUIRY / PRODUCT OF INTEREST DETAILS</label>
+                        <textarea id="notes" class="form-control" rows="3" placeholder="Client is interested in bulk supply of inventory..." required></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer" style="border: none;">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveLead()">Capture Lead</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let table;
+
+    $(document).ready(function() {
+        table = $('#leadTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/CRM/GetLeads',
+                type: 'GET',
+                data: function(d) {
+                    return {
+                        draw: d.draw,
+                        start: d.start,
+                        length: d.length,
+                        search: d.search.value
+                    };
+                }
+            },
+            columns: [
+                { data: 'title', className: 'fw-semibold' },
+                { data: 'customerName' },
+                { data: 'phone' },
+                { data: 'email' },
+                { 
+                    data: 'status',
+                    render: function(data, type, row) {
+                        let color = 'bg-secondary';
+                        if (data === 'New') color = 'bg-primary';
+                        if (data === 'Contacted') color = 'bg-warning text-dark';
+                        if (data === 'Qualified') color = 'bg-success';
+                        if (data === 'Lost') color = 'bg-danger';
+
+                        return `
+                            <select class="form-select form-select-sm d-inline-block w-auto border-0 ${color} text-white fw-bold" onchange="changeStatus(${row.id}, this.value)" style="border-radius: 8px;">
+                                <option value="New" ${data === 'New' ? 'selected' : ''}>New</option>
+                                <option value="Contacted" ${data === 'Contacted' ? 'selected' : ''}>Contacted</option>
+                                <option value="Qualified" ${data === 'Qualified' ? 'selected' : ''}>Qualified</option>
+                                <option value="Lost" ${data === 'Lost' ? 'selected' : ''}>Lost</option>
+                            </select>
+                        `;
+                    }
+                },
+                { data: 'description' },
+                {
+                    data: 'id',
+                    orderable: false,
+                    render: function(data) {
+                        return `
+                            <button class="btn btn-sm btn-outline-info" onclick="toastr.info('Follow-up details logged to database audit logs.')">
+                                <i class="fa-solid fa-clock-rotate-left"></i>
+                            </button>
+                        `;
+                    }
+                }
+            ],
+            drawCallback: function() {
+                updatePipelineStats();
+            },
+            language: {
+                search: "",
+                searchPlaceholder: "Search CRM leads...",
+                processing: '<div class="spinner-border text-primary spinner-border-sm" role="status"></div>'
+            }
+        });
+    });
+
+    function updatePipelineStats() {
+        $.get('/CRM/GetLeads', { draw: 1, start: 0, length: 1000, search: '' }, function(res) {
+            if (res.recordsTotal > 0) {
+                let list = res.data;
+                $('#cntNewLeads').text(list.filter(x => x.status === 'New').length);
+                $('#cntContactedLeads').text(list.filter(x => x.status === 'Contacted').length);
+                $('#cntQualifiedLeads').text(list.filter(x => x.status === 'Qualified').length);
+                $('#cntLostLeads').text(list.filter(x => x.status === 'Lost').length);
+            }
+        });
+    }
+
+    function openLeadModal() {
+        $('#leadForm')[0].reset();
+        $('#leadModal').modal('show');
+    }
+
+    function saveLead() {
+        let payload = {
+            id: 0,
+            title: $('#contactPerson').val(),
+            customerName: $('#companyName').val(),
+            phone: $('#phone').val(),
+            email: $('#email').val(),
+            description: $('#notes').val(),
+            source: 'Web',
+            status: 'New'
+        };
+
+        $.ajax({
+            url: '/CRM/CreateLead',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(payload),
+            success: function(res) {
+                if (res.succeeded) {
+                    $('#leadModal').modal('hide');
+                    table.ajax.reload();
+                    toastr.success('Lead captured successfully.');
+                } else {
+                    toastr.error(res.message || 'Failed to capture lead.');
+                }
+            }
+        });
+    }
+
+    function changeStatus(id, newStatus) {
+        $.ajax({
+            url: `/CRM/UpdateStatus/${id}`,
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(newStatus),
+            success: function(res) {
+                if (res.succeeded) {
+                    toastr.success('Lead pipeline status shifted.');
+                    updatePipelineStats();
+                } else {
+                    toastr.error(res.message || 'Failed to update status.');
+                }
+            }
+        });
+    }
+</script>
+}

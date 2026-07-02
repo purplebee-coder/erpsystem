@@ -1,0 +1,317 @@
+@{
+    Layout = "_Layout";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h3 class="fw-bold m-0"><i class="fa-solid fa-journal-whills me-2"></i> Journal Postings</h3>
+    <button class="btn btn-primary" onclick="openJournalModal()">
+        <i class="fa-solid fa-plus me-2"></i> Post Manual Journal
+    </button>
+</div>
+
+<div class="glass-card">
+    <div class="table-responsive">
+        <table id="voucherTable" class="table align-middle border-light w-100">
+            <thead>
+                <tr class="text-muted">
+                    <th>Voucher No</th>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Reference</th>
+                    <th>Narration</th>
+                    <th>Postings Details</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Popup for New Journal Voucher -->
+<div class="modal fade" id="journalModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Manual Journal Voucher</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="journalForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">VOUCHER NUMBER</label>
+                            <input type="text" id="voucherNo" class="form-control" placeholder="JV-10001" required />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">REFERENCE / DOC NO</label>
+                            <input type="text" id="refNo" class="form-control" placeholder="DOC-8899" />
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label text-muted small fw-bold">VOUCHER NARRATION / REMARK</label>
+                        <input type="text" id="narration" class="form-control" placeholder="Salary paid / Bank charges etc." required />
+                    </div>
+
+                    <!-- Journal lines -->
+                    <h6 class="fw-bold mb-3"><i class="fa-solid fa-bars-staggered me-1"></i> Debit & Credit Postings</h6>
+                    <div class="table-responsive mb-3">
+                        <table class="table align-middle border-light">
+                            <thead>
+                                <tr class="text-muted">
+                                    <th>Ledger Account</th>
+                                    <th style="width: 150px;">Debit (₹)</th>
+                                    <th style="width: 150px;">Credit (₹)</th>
+                                    <th style="width: 50px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="journalLinesContainer">
+                                <!-- Lines dynamically added here -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary mb-3" onclick="addJournalLine()">
+                        <i class="fa-solid fa-plus me-1"></i> Add Account Line
+                    </button>
+
+                    <!-- Matching verification label -->
+                    <div class="alert alert-info d-flex align-items-center justify-content-between p-3" role="alert" style="border-radius: 12px;">
+                        <div>
+                            <span class="small d-block text-muted">DEBIT vs CREDIT BALANCE</span>
+                            <span class="fw-bold" id="lblJvBalance">Total Debits: ₹0.00 | Total Credits: ₹0.00</span>
+                        </div>
+                        <span class="badge bg-danger fs-6" id="badgeMatchStatus">Unbalanced</span>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer" style="border: none;">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveJournal()">Post Voucher</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let table;
+    let ledgersList = [];
+    let lines = [];
+
+    $(document).ready(function() {
+        table = $('#voucherTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/Accounting/GetVouchersList',
+                type: 'GET',
+                data: function(d) {
+                    return {
+                        draw: d.draw,
+                        start: d.start,
+                        length: d.length,
+                        search: d.search.value
+                    };
+                }
+            },
+            columns: [
+                { data: 'voucherNumber', className: 'fw-bold' },
+                { 
+                    data: 'voucherDate',
+                    render: function(data) {
+                        return new Date(data).toLocaleDateString();
+                    }
+                },
+                { 
+                    data: 'voucherType',
+                    render: function(data) {
+                        let badge = 'bg-secondary';
+                        if (data === 'Sales') badge = 'bg-success';
+                        if (data === 'Purchase') badge = 'bg-danger';
+                        if (data === 'Receipt') badge = 'bg-info text-dark';
+                        return `<span class="badge ${badge}">${data}</span>`;
+                    }
+                },
+                { data: 'referenceNumber' },
+                { data: 'narration' },
+                {
+                    data: 'details',
+                    orderable: false,
+                    render: function(data) {
+                        if (!data || data.length === 0) return '-';
+                        let list = '<ul class="list-unstyled m-0 small">';
+                        data.forEach(function(d) {
+                            let ledgerName = d.ledgerName || 'Ledger';
+                            if (d.debitAmount > 0) {
+                                list += `<li><span class="text-success fw-bold">Dr</span> ${ledgerName}: ₹${d.debitAmount.toFixed(2)}</li>`;
+                            } else {
+                                list += `<li><span class="text-warning fw-bold">Cr</span> ${ledgerName}: ₹${d.creditAmount.toFixed(2)}</li>`;
+                            }
+                        });
+                        list += '</ul>';
+                        return list;
+                    }
+                }
+            ],
+            language: {
+                search: "",
+                searchPlaceholder: "Search journals...",
+                processing: '<div class="spinner-border text-primary spinner-border-sm" role="status"></div>'
+            }
+        });
+
+        // Load ledgers list for manual entries
+        $.get('/Accounting/GetLedgers', function(res) {
+            if (res.succeeded) {
+                ledgersList = res.data;
+            }
+        });
+    });
+
+    function openJournalModal() {
+        $('#voucherNo').val('JV-' + Math.floor(10000 + Math.random() * 90000));
+        $('#refNo').val('');
+        $('#narration').val('');
+        lines = [];
+        addJournalLine();
+        addJournalLine(); // Start with two rows
+        $('#journalModal').modal('show');
+    }
+
+    function addJournalLine() {
+        lines.push({
+            ledgerId: 0,
+            debit: 0,
+            credit: 0
+        });
+        renderJournalLines();
+    }
+
+    function renderJournalLines() {
+        let container = $('#journalLinesContainer');
+        let options = '<option value="0">Select account...</option>';
+        ledgersList.forEach(function(l) {
+            options += `<option value="${l.id}">${l.name}</option>`;
+        });
+
+        let rowsHtml = '';
+        lines.forEach(function(line, index) {
+            rowsHtml += `
+                <tr>
+                    <td>
+                        <select class="form-select" onchange="updateLineLedger(${index}, this.value)">
+                            ${options}
+                        </select>
+                    </td>
+                    <td>
+                        <input type="number" class="form-control" step="0.01" min="0" value="${line.debit === 0 ? '' : line.debit}" placeholder="0.00" onchange="updateLineDebit(${index}, this.value)" />
+                    </td>
+                    <td>
+                        <input type="number" class="form-control" step="0.01" min="0" value="${line.credit === 0 ? '' : line.credit}" placeholder="0.00" onchange="updateLineCredit(${index}, this.value)" />
+                    </td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeJournalLine(${index})"><i class="fa-solid fa-xmark"></i></button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        container.html(rowsHtml);
+
+        // Set select dropdown values back
+        lines.forEach(function(line, index) {
+            container.find('tr').eq(index).find('select').val(line.ledgerId);
+        });
+
+        recalculateJvSums();
+    }
+
+    function updateLineLedger(index, val) {
+        lines[index].ledgerId = parseInt(val) || 0;
+    }
+
+    function updateLineDebit(index, val) {
+        lines[index].debit = parseFloat(val) || 0;
+        if (lines[index].debit > 0) {
+            lines[index].credit = 0; // Prevent credit on same line
+            renderJournalLines();
+        } else {
+            recalculateJvSums();
+        }
+    }
+
+    function updateLineCredit(index, val) {
+        lines[index].credit = parseFloat(val) || 0;
+        if (lines[index].credit > 0) {
+            lines[index].debit = 0; // Prevent debit on same line
+            renderJournalLines();
+        } else {
+            recalculateJvSums();
+        }
+    }
+
+    function removeJournalLine(index) {
+        lines.splice(index, 1);
+        renderJournalLines();
+    }
+
+    function recalculateJvSums() {
+        let totalDebit = lines.reduce((acc, x) => acc + x.debit, 0);
+        let totalCredit = lines.reduce((acc, x) => acc + x.credit, 0);
+
+        $('#lblJvBalance').text(`Total Debits: ₹${totalDebit.toFixed(2)} | Total Credits: ₹${totalCredit.toFixed(2)}`);
+
+        let badge = $('#badgeMatchStatus');
+        if (Math.abs(totalDebit - totalCredit) < 0.01 && totalDebit > 0) {
+            badge.text('Balanced').removeClass('bg-danger').addClass('bg-success');
+        } else {
+            badge.text('Unbalanced').removeClass('bg-success').addClass('bg-danger');
+        }
+    }
+
+    function saveJournal() {
+        let totalDebit = lines.reduce((acc, x) => acc + x.debit, 0);
+        let totalCredit = lines.reduce((acc, x) => acc + x.credit, 0);
+
+        if (Math.abs(totalDebit - totalCredit) > 0.01 || totalDebit === 0) {
+            toastr.error('Debits and Credits must be equal and non-zero.');
+            return;
+        }
+
+        let validLines = lines.filter(x => x.ledgerId > 0 && (x.debit > 0 || x.credit > 0));
+        if (validLines.length < 2) {
+            toastr.warning('Please enter at least two accounts to form a journal double-entry.');
+            return;
+        }
+
+        let detailsPayload = validLines.map(x => ({
+            ledgerId: x.ledgerId,
+            debitAmount: x.debit,
+            creditAmount: x.credit
+        }));
+
+        let payload = {
+            voucherNumber: $('#voucherNo').val(),
+            voucherType: 'Journal',
+            referenceNumber: $('#refNo').val(),
+            narration: $('#narration').val(),
+            details: detailsPayload
+        };
+
+        $.ajax({
+            url: '/Accounting/CreateVoucher',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(payload),
+            success: function(res) {
+                if (res.succeeded) {
+                    $('#journalModal').modal('hide');
+                    table.ajax.reload();
+                    toastr.success('Journal voucher posted to general ledger.');
+                } else {
+                    toastr.error(res.message || 'Failed to post voucher.');
+                }
+            }
+        });
+    }
+</script>
+}

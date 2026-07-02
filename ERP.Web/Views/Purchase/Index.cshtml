@@ -1,0 +1,311 @@
+@{
+    Layout = "_Layout";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h3 class="fw-bold m-0"><i class="fa-solid fa-bag-shopping me-2"></i> Inward Purchase Invoice</h3>
+</div>
+
+<div class="row">
+    <!-- Invoice Creation Grid -->
+    <div class="col-lg-8">
+        <div class="glass-card">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-file-invoice me-1"></i> Vendor & Items Selection</h5>
+            
+            <div class="row mb-4">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label text-muted small fw-bold">SELECT VENDOR</label>
+                    <select id="vendorSelect2" class="form-select w-100" style="height: 45px;">
+                        <option value="">Search and select supplier...</option>
+                    </select>
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label text-muted small fw-bold">PURCHASE INVOICE NUMBER</label>
+                    <input type="text" id="invoiceNumber" class="form-control" placeholder="PINV-98765" required />
+                </div>
+            </div>
+
+            <!-- Product search entry -->
+            <div class="mb-4">
+                <label class="form-label text-muted small fw-bold">SEARCH & ADD PRODUCT (SKU, Name)</label>
+                <select id="productSelect2" class="form-select w-100">
+                    <option value="">Search product catalog...</option>
+                </select>
+            </div>
+
+            <!-- Invoice items list -->
+            <div class="table-responsive">
+                <table class="table align-middle border-light" id="purchaseItemTable">
+                    <thead>
+                        <tr class="text-muted">
+                            <th>Product Detail</th>
+                            <th style="width: 100px;">Qty</th>
+                            <th style="width: 130px;">Cost Rate (₹)</th>
+                            <th style="width: 100px;">Tax (%)</th>
+                            <th style="width: 120px;">Discount (₹)</th>
+                            <th style="width: 130px;">SubTotal</th>
+                            <th style="width: 50px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="purchaseItemsContainer">
+                        <tr id="emptyRowPlaceholder">
+                            <td colspan="7" class="text-center text-muted py-4">Search and select products to add them to this purchase sheet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Totals summary card -->
+    <div class="col-lg-4">
+        <div class="glass-card" style="border-left: 4px solid var(--color-primary);">
+            <h5 class="fw-bold mb-4"><i class="fa-solid fa-chart-simple me-1"></i> Cost Summary</h5>
+            
+            <div class="d-flex justify-content-between mb-3">
+                <span class="text-muted">Cost Sub Total</span>
+                <span class="fw-bold" id="lblSubTotal">₹0.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-3">
+                <span class="text-muted">Inward Tax Amount</span>
+                <span class="fw-bold text-warning" id="lblTaxAmount">₹0.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-3">
+                <span class="text-muted">Purchase Discount</span>
+                <span class="fw-bold text-danger" id="lblDiscountAmount">-₹0.00</span>
+            </div>
+            <hr class="border-light" />
+            <div class="d-flex justify-content-between mb-4">
+                <span class="fs-5 fw-bold">Total Inward Value</span>
+                <span class="fs-5 fw-extrabold text-success" id="lblNetAmount">₹0.00</span>
+            </div>
+
+            <!-- Purchase payment types -->
+            <div class="mb-4">
+                <label class="form-label text-muted small fw-bold">PAYMENT TYPE</label>
+                <select id="paymentMode" class="form-select mb-3">
+                    <option value="Credit">Credit (Post to Vendor Account)</option>
+                    <option value="Cash">Cash Outflow</option>
+                    <option value="Bank">Bank Outflow</option>
+                </select>
+            </div>
+
+            <button class="btn btn-success w-100 py-3 fw-bold fs-6 shadow-sm border-0" onclick="submitPurchase()">
+                <i class="fa-solid fa-cloud-arrow-up me-2"></i> Submit Purchase Entry
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let addedItems = [];
+
+    $(document).ready(function() {
+        // Load Vendors
+        $.get('/Purchase/GetVendors', function(res) {
+            if (res.succeeded) {
+                let options = '<option value="">Search and select supplier...</option>';
+                res.data.forEach(function(vendor) {
+                    options += `<option value="${vendor.id}">${vendor.name}</option>`;
+                });
+                $('#vendorSelect2').html(options);
+            }
+        });
+
+        // Load Products for Dropdown
+        $.get('/Product/GetList', { draw: 1, start: 0, length: 100, search: '' }, function(res) {
+            let options = '<option value="">Search product catalog...</option>';
+            res.data.forEach(function(prod) {
+                options += `<option value="${prod.id}" data-name="${prod.name}" data-cost="${prod.purchasePrice}" data-tax="${prod.taxPercentage}" data-code="${prod.sku}">${prod.name} (${prod.sku})</option>`;
+            });
+            $('#productSelect2').html(options);
+        });
+
+        // Select Product behavior
+        $('#productSelect2').change(function() {
+            let selectedVal = $(this).val();
+            if (!selectedVal) return;
+
+            let option = $(this).find(':selected');
+            let cost = parseFloat(option.data('cost')) || 0;
+            let tax = parseFloat(option.data('tax')) || 0;
+            let name = option.data('name');
+            let code = option.data('code');
+
+            addProductToDraft(parseInt(selectedVal), name, code, cost, tax);
+            $(this).val('').trigger('change');
+        });
+    });
+
+    function addProductToDraft(productId, productName, productCode, costPrice, taxPercentage) {
+        let existing = addedItems.find(x => x.productId === productId);
+        if (existing) {
+            existing.qty += 1;
+        } else {
+            addedItems.push({
+                productId: productId,
+                productName: productName,
+                productCode: productCode,
+                qty: 1,
+                costPrice: costPrice,
+                taxPercentage: taxPercentage,
+                discount: 0
+            });
+        }
+        renderTable();
+    }
+
+    function renderTable() {
+        let container = $('#purchaseItemsContainer');
+        if (addedItems.length === 0) {
+            container.html(`
+                <tr id="emptyRowPlaceholder">
+                    <td colspan="7" class="text-center text-muted py-4">Search and select products to add them to this purchase sheet.</td>
+                </tr>
+            `);
+            $('#lblSubTotal').text('₹0.00');
+            $('#lblTaxAmount').text('₹0.00');
+            $('#lblDiscountAmount').text('-₹0.00');
+            $('#lblNetAmount').text('₹0.00');
+            return;
+        }
+
+        let rowsHtml = '';
+        let subtotalAccumulator = 0;
+        let taxAccumulator = 0;
+        let discountAccumulator = 0;
+
+        addedItems.forEach(function(item, index) {
+            let rowSubtotal = item.qty * item.costPrice;
+            let taxAmt = rowSubtotal * (item.taxPercentage / 100);
+            let rowNet = rowSubtotal + taxAmt - item.discount;
+
+            subtotalAccumulator += rowSubtotal;
+            taxAccumulator += taxAmt;
+            discountAccumulator += item.discount;
+
+            rowsHtml += `
+                <tr>
+                    <td>
+                        <span class="fw-semibold d-block">${item.productName}</span>
+                        <small class="text-muted">${item.productCode}</small>
+                    </td>
+                    <td>
+                        <input type="number" class="form-control" style="width: 80px;" min="1" value="${item.qty}" onchange="updateRowQty(${index}, this.value)" />
+                    </td>
+                    <td>
+                        <input type="number" class="form-control" style="width: 110px;" step="0.01" min="0" value="${item.costPrice.toFixed(2)}" onchange="updateRowCost(${index}, this.value)" />
+                    </td>
+                    <td>
+                        <input type="number" class="form-control" style="width: 80px;" min="0" max="100" value="${item.taxPercentage}" onchange="updateRowTax(${index}, this.value)" />
+                    </td>
+                    <td>
+                        <input type="number" class="form-control" style="width: 100px;" step="0.01" min="0" value="${item.discount.toFixed(2)}" onchange="updateRowDiscount(${index}, this.value)" />
+                    </td>
+                    <td>
+                        <span class="fw-bold">₹${rowNet.toFixed(2)}</span>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-danger" onclick="removeItem(${index})"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        container.html(rowsHtml);
+
+        let finalNet = subtotalAccumulator + taxAccumulator - discountAccumulator;
+
+        $('#lblSubTotal').text('₹' + subtotalAccumulator.toFixed(2));
+        $('#lblTaxAmount').text('₹' + taxAccumulator.toFixed(2));
+        $('#lblDiscountAmount').text('-₹' + discountAccumulator.toFixed(2));
+        $('#lblNetAmount').text('₹' + finalNet.toFixed(2));
+    }
+
+    function updateRowQty(index, value) {
+        addedItems[index].qty = parseInt(value) || 1;
+        renderTable();
+    }
+
+    function updateRowCost(index, value) {
+        addedItems[index].costPrice = parseFloat(value) || 0;
+        renderTable();
+    }
+
+    function updateRowTax(index, value) {
+        addedItems[index].taxPercentage = parseFloat(value) || 0;
+        renderTable();
+    }
+
+    function updateRowDiscount(index, value) {
+        addedItems[index].discount = parseFloat(value) || 0;
+        renderTable();
+    }
+
+    function removeItem(index) {
+        addedItems.splice(index, 1);
+        renderTable();
+    }
+
+    function submitPurchase() {
+        let vendorId = $('#vendorSelect2').val();
+        let invNumber = $('#invoiceNumber').val();
+
+        if (!vendorId) {
+            toastr.warning('Please select a supplier.');
+            return;
+        }
+        if (!invNumber) {
+            toastr.warning('Please enter the purchase invoice reference number.');
+            return;
+        }
+        if (addedItems.length === 0) {
+            toastr.warning('Please add at least one item to purchase.');
+            return;
+        }
+
+        let details = addedItems.map(x => ({
+            productId: x.productId,
+            quantity: x.qty,
+            costPrice: x.costPrice,
+            taxPercentage: x.taxPercentage,
+            discount: x.discount
+        }));
+
+        let subTotal = addedItems.reduce((acc, x) => acc + (x.qty * x.costPrice), 0);
+        let taxAmt = addedItems.reduce((acc, x) => acc + (x.qty * x.costPrice * (x.taxPercentage / 100)), 0);
+        let discountAmt = addedItems.reduce((acc, x) => acc + x.discount, 0);
+        let totalAmount = subTotal + taxAmt - discountAmt;
+
+        let payload = {
+            vendorId: parseInt(vendorId),
+            purchaseNumber: invNumber,
+            subTotal: subTotal,
+            taxAmount: taxAmt,
+            discountAmount: discountAmt,
+            totalAmount: totalAmount,
+            remarks: 'Payment Mode: ' + $('#paymentMode').val(),
+            details: details
+        };
+
+        $.ajax({
+            url: '/Purchase/CreatePurchase',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(payload),
+            success: function(res) {
+                if (res.succeeded) {
+                    toastr.success('Stock purchase transaction written successfully.');
+                    addedItems = [];
+                    $('#invoiceNumber').val('');
+                    $('#vendorSelect2').val('').trigger('change');
+                    renderTable();
+                } else {
+                    toastr.error(res.message || 'Failed to submit purchase.');
+                }
+            }
+        });
+    }
+</script>
+}

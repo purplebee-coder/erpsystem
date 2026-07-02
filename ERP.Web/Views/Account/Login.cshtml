@@ -1,0 +1,38 @@
+@{
+    Layout = "_Layout";
+}
+@model ERP.Shared.DTOs.LoginDto
+
+<div class="d-flex align-items-center justify-content-center" style="min-height: 80vh;">
+    <div class="glass-card" style="width: 100%; max-width: 420px; border-radius: 20px;">
+        <div class="text-center mb-4">
+            <div class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle mb-3" style="width: 60px; height: 60px;">
+                <i class="fa-solid fa-cube fa-2x"></i>
+            </div>
+            <h3 class="fw-bold">Sign In</h3>
+            <p class="text-muted">Access your ERP portal</p>
+        </div>
+
+        <form asp-action="Login" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label text-muted small fw-bold">EMAIL ADDRESS</label>
+                <input asp-for="Email" class="form-control" placeholder="admin@erp.com" required />
+            </div>
+
+            <div class="mb-4">
+                <label asp-for="Password" class="form-label text-muted small fw-bold">PASSWORD</label>
+                <input asp-for="Password" type="password" class="form-control" placeholder="••••••••" required />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 py-3">
+                Sign In <i class="fa-solid fa-arrow-right ms-2"></i>
+            </button>
+        </form>
+        
+        <div class="text-center mt-4">
+            <small class="text-muted">Default login: <span class="text-primary fw-bold">admin@erp.com / Admin@123</span></small>
+        </div>
+    </div>
+</div>

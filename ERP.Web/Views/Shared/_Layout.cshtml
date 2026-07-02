@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="@(Context.Request.Cookies["theme"] ?? "dark")" data-bs-theme="@(Context.Request.Cookies["theme"] ?? "dark")">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ERP System - Enterprise Dashboard</title>
+    
+    <!-- Modern Typography & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+    <!-- CSS Frameworks & Plugins -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.5/css/dataTables.bootstrap5.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
+
+    <!-- Premium Custom Styles -->
+    <style>
+        :root {
+            --font-family: 'Inter', sans-serif;
+            transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Dark Theme Variables */
+        [data-theme="dark"] {
+            --bg-body: #0d0e12;
+            --bg-sidebar: #13151b;
+            --bg-card: rgba(23, 26, 35, 0.7);
+            --bg-navbar: rgba(13, 14, 18, 0.8);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --color-primary: #6366f1; /* Indigo */
+            --color-primary-hover: #4f46e5;
+            --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        /* Light Theme Variables */
+        [data-theme="light"] {
+            --bg-body: #f8fafc;
+            --bg-sidebar: #ffffff;
+            --bg-card: rgba(255, 255, 255, 0.85);
+            --bg-navbar: rgba(248, 250, 252, 0.8);
+            --border-color: rgba(0, 0, 0, 0.06);
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --color-primary: #4f46e5;
+            --color-primary-hover: #4338ca;
+            --card-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.05);
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            font-family: var(--font-family);
+            overflow-x: hidden;
+            margin: 0;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: var(--card-shadow);
+            padding: 24px;
+            margin-bottom: 24px;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-4px);
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            width: 260px;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            padding: 20px;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-brand {
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--color-primary);
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sidebar-menu {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .sidebar-item {
+            margin-bottom: 8px;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 500;
+            transition: all 0.25s ease;
+        }
+
+        .sidebar-link:hover, .sidebar-link.active {
+            background-color: var(--color-primary);
+            color: #ffffff;
+        }
+
+        /* Main Content Container */
+        .main-wrapper {
+            margin-left: 260px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Navbar */
+        .top-navbar {
+            height: 70px;
+            background-color: var(--bg-navbar);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 30px;
+            position: sticky;
+            top: 0;
+            z-index: 999;
+        }
+
+        .content-body {
+            padding: 30px;
+            flex-grow: 1;
+        }
+
+        /* Buttons & Forms */
+        .btn-primary {
+            background-color: var(--color-primary);
+            border-color: var(--color-primary);
+            border-radius: 10px;
+            font-weight: 600;
+            padding: 10px 20px;
+            transition: all 0.25s ease;
+        }
+        .btn-primary:hover {
+            background-color: var(--color-primary-hover);
+            border-color: var(--color-primary-hover);
+        }
+
+        .form-control, .form-select {
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 10px;
+            padding: 10px 14px;
+        }
+        .form-control:focus, .form-select:focus {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: var(--color-primary);
+            color: var(--text-primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        /* Option elements styling to prevent white-on-white text in dropdowns */
+        select option, .form-select option, .form-control option {
+            background-color: var(--bg-sidebar) !important;
+            color: var(--text-primary) !important;
+        }
+
+        /* Theme Toggle Button */
+        .theme-toggle-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            transition: all 0.25s ease;
+        }
+        .theme-toggle-btn:hover {
+            background-color: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        /* Dynamic Modal adjustments to theme variables */
+        .modal-content {
+            background-color: var(--bg-sidebar) !important;
+            border: 1px solid var(--border-color) !important;
+            color: var(--text-primary) !important;
+            border-radius: 16px;
+        }
+        .modal-header, .modal-footer {
+            border-color: var(--border-color) !important;
+        }
+
+        /* Select2 Theme Mode Adjustments */
+        .select2-container--bootstrap-5 .select2-selection {
+            background-color: var(--bg-card) !important;
+            border-color: var(--border-color) !important;
+            color: var(--text-primary) !important;
+        }
+        .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+            color: var(--text-primary) !important;
+        }
+        .select2-container--bootstrap-5 .select2-dropdown {
+            background-color: var(--bg-sidebar) !important;
+            border-color: var(--border-color) !important;
+            color: var(--text-primary) !important;
+        }
+        .select2-container--bootstrap-5 .select2-dropdown .select2-results__option {
+            color: var(--text-primary) !important;
+        }
+        .select2-container--bootstrap-5 .select2-dropdown .select2-results__option--highlighted {
+            background-color: var(--color-primary) !important;
+            color: #ffffff !important;
+        }
+        .select2-container--bootstrap-5 .select2-search__field {
+            background-color: var(--bg-body) !important;
+            border-color: var(--border-color) !important;
+            color: var(--text-primary) !important;
+        }
+
+        /* DataTables overrides for theme readability */
+        .dataTables_wrapper .dataTables_length,
+        .dataTables_wrapper .dataTables_filter,
+        .dataTables_wrapper .dataTables_info,
+        .dataTables_wrapper .dataTables_processing,
+        .dataTables_wrapper .dataTables_paginate {
+            color: var(--text-primary) !important;
+        }
+        .dataTables_wrapper .dataTables_paginate .paginate_button {
+            color: var(--text-primary) !important;
+        }
+        table.dataTable td, table.dataTable th {
+            color: var(--text-primary);
+        }
+        .table-responsive {
+            background-color: transparent;
+        }
+
+        /* Responsive */
+        @@media (max-width: 992px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            .sidebar.active {
+                transform: translateX(0);
+            }
+            .main-wrapper {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    @if (Context.Request.Cookies.ContainsKey("jwt_token"))
+    {
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <i class="fa-solid fa-cube fa-lg"></i>
+                <span>ERP SYSTEM</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li class="sidebar-item">
+                    <a href="/Home" class="sidebar-link @(Context.Request.Path == "/Home" || Context.Request.Path == "/" ? "active" : "")">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/Customer" class="sidebar-link @(Context.Request.Path.Value.Contains("/Customer") ? "active" : "")">
+                        <i class="fa-solid fa-users"></i>
+                        <span>Customers</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/Vendor" class="sidebar-link @(Context.Request.Path.Value.Contains("/Vendor") ? "active" : "")">
+                        <i class="fa-solid fa-truck-field"></i>
+                        <span>Vendors</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/Product" class="sidebar-link @(Context.Request.Path.Value.Contains("/Product") ? "active" : "")">
+                        <i class="fa-solid fa-box"></i>
+                        <span>Products</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/Billing" class="sidebar-link @(Context.Request.Path.Value.Contains("/Billing") ? "active" : "")">
+                        <i class="fa-solid fa-calculator"></i>
+                        <span>POS Billing</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/Purchase" class="sidebar-link @(Context.Request.Path.Value.Contains("/Purchase") ? "active" : "")">
+                        <i class="fa-solid fa-bag-shopping"></i>
+                        <span>Purchase Entry</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/Accounting/TrialBalance" class="sidebar-link @(Context.Request.Path.Value.Contains("/Accounting") ? "active" : "")">
+                        <i class="fa-solid fa-scale-balanced"></i>
+                        <span>Trial Balance</span>
+                    </a>
+                </li>
+                <li class="sidebar-item">
+                    <a href="/CRM/Leads" class="sidebar-link @(Context.Request.Path.Value.Contains("/CRM") ? "active" : "")">
+                        <i class="fa-solid fa-layer-group"></i>
+                        <span>CRM Leads</span>
+                    </a>
+                </li>
+                <li class="sidebar-item" style="margin-top: 30px;">
+                    <a href="/Account/Logout" class="sidebar-link text-danger">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+        </aside>
+    }
+
+    <div class="main-wrapper">
+        @if (Context.Request.Cookies.ContainsKey("jwt_token"))
+        {
+            <!-- Top Navbar -->
+            <header class="top-navbar">
+                <button class="btn btn-sm d-lg-none text-white fs-3" onclick="toggleSidebar()">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div class="d-flex align-items-center gap-3 ms-auto">
+                    <!-- Light/Dark Mode Switcher -->
+                    <button class="theme-toggle-btn" onclick="toggleTheme()">
+                        <i class="fa-solid @(Context.Request.Cookies["theme"] == "light" ? "fa-moon" : "fa-sun")" id="theme-icon"></i>
+                    </button>
+                    <!-- User Profile Dropdown -->
+                    <div class="text-end">
+                        <small class="d-block text-muted">Signed in as</small>
+                        <span class="fw-bold">@(Context.Request.Cookies["user_name"] ?? "User")</span>
+                        <span class="badge bg-primary ms-1">@(Context.Request.Cookies["user_role"] ?? "Employee")</span>
+                    </div>
+                </div>
+            </header>
+        }
+
+        <!-- Main Body Content -->
+        <main class="content-body">
+            @RenderBody()
+        </main>
+    </div>
+
+    <!-- JS Core Libraries & Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.5/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.5/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        function toggleSidebar() {
+            $('#sidebar').toggleClass('active');
+        }
+
+        function toggleTheme() {
+            const html = $('html');
+            const currentTheme = html.attr('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            
+            html.attr('data-theme', newTheme);
+            html.attr('data-bs-theme', newTheme);
+            
+            // Toggle icon class
+            const icon = $('#theme-icon');
+            if (newTheme === 'light') {
+                icon.removeClass('fa-sun').addClass('fa-moon');
+            } else {
+                icon.removeClass('fa-moon').addClass('fa-sun');
+            }
+
+            // Save to server
+            $.post('/Home/ToggleTheme', { theme: newTheme }, function() {
+                location.reload();
+            });
+        }
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

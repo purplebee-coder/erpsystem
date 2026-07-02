@@ -1,0 +1,224 @@
+@{
+    Layout = "_Layout";
+}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h3 class="fw-bold m-0">Customers Master</h3>
+    <button class="btn btn-primary" onclick="openAddModal()">
+        <i class="fa-solid fa-plus me-2"></i> Add Customer
+    </button>
+</div>
+
+<div class="glass-card">
+    <div class="table-responsive">
+        <table id="customerTable" class="table align-middle border-light w-100">
+            <thead>
+                <tr class="text-muted">
+                    <th>Code</th>
+                    <th>Customer Name</th>
+                    <th>Company Name</th>
+                    <th>GST</th>
+                    <th>Phone</th>
+                    <th>Email</th>
+                    <th>Outstanding</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Popup for Add/Edit Customer -->
+<div class="modal fade" id="customerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" style="border-radius: 16px;">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="modalTitle">Add New Customer</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="customerForm">
+                    <input type="hidden" id="customerId" />
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">CUSTOMER CODE</label>
+                            <input type="text" id="customerCode" class="form-control" placeholder="CUST001" required />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">CUSTOMER NAME</label>
+                            <input type="text" id="customerName" class="form-control" placeholder="John Doe" required />
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">COMPANY NAME</label>
+                            <input type="text" id="companyName" class="form-control" placeholder="Acme Corp" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">GSTIN</label>
+                            <input type="text" id="gst" class="form-control" placeholder="27AAAAA1111A1Z1" />
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">PHONE NUMBER</label>
+                            <input type="text" id="phone" class="form-control" placeholder="+91 9876543210" required />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">EMAIL ADDRESS</label>
+                            <input type="email" id="email" class="form-control" placeholder="john@doe.com" />
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">BILLING ADDRESS</label>
+                            <textarea id="billingAddress" class="form-control" rows="2" placeholder="Billing location" required></textarea>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted small fw-bold">SHIPPING ADDRESS</label>
+                            <textarea id="shippingAddress" class="form-control" rows="2" placeholder="Shipping destination"></textarea>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label text-muted small fw-bold">CREDIT LIMIT</label>
+                            <input type="number" id="creditLimit" class="form-control" value="50000" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label text-muted small fw-bold">OPENING BALANCE</label>
+                            <input type="number" id="openingBalance" class="form-control" value="0" />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label text-muted small fw-bold">CUSTOMER TYPE</label>
+                            <select id="customerType" class="form-select">
+                                <option value="Retail">Retail</option>
+                                <option value="Wholesale">Wholesale</option>
+                                <option value="Corporate">Corporate</option>
+                            </select>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveCustomer()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var table;
+
+        $(document).ready(function() {
+            table = $('#customerTable').DataTable({
+                processing: true,
+                serverSide: true,
+                ajax: {
+                    url: '/Customer/GetList',
+                    type: 'GET'
+                },
+                columns: [
+                    { data: 'customerCode' },
+                    { data: 'customerName' },
+                    { data: 'companyName' },
+                    { data: 'gst' },
+                    { data: 'phone' },
+                    { data: 'email' },
+                    { 
+                        data: 'outstanding',
+                        render: function(data) {
+                            return '₹' + parseFloat(data).toFixed(2);
+                        }
+                    },
+                    {
+                        data: 'id',
+                        orderable: false,
+                        render: function(data, type, row) {
+                            return `
+                                <button class="btn btn-sm btn-outline-primary me-2" onclick='editCustomer(${JSON.stringify(row)})'><i class="fa-solid fa-pencil"></i></button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteCustomer(${data})"><i class="fa-solid fa-trash"></i></button>
+                            `;
+                        }
+                    }
+                ]
+            });
+        });
+
+        function openAddModal() {
+            $('#customerForm')[0].reset();
+            $('#customerId').val('');
+            $('#modalTitle').text('Add New Customer');
+            $('#customerModal').modal('show');
+        }
+
+        function editCustomer(row) {
+            $('#customerId').val(row.id);
+            $('#customerCode').val(row.customerCode);
+            $('#customerName').val(row.customerName);
+            $('#companyName').val(row.companyName);
+            $('#gst').val(row.gst);
+            $('#phone').val(row.phone);
+            $('#email').val(row.email);
+            $('#billingAddress').val(row.billingAddress);
+            $('#shippingAddress').val(row.shippingAddress);
+            $('#creditLimit').val(row.creditLimit);
+            $('#openingBalance').val(row.openingBalance);
+            $('#customerType').val(row.customerType);
+
+            $('#modalTitle').text('Edit Customer');
+            $('#customerModal').modal('show');
+        }
+
+        function saveCustomer() {
+            var id = $('#customerId').val();
+            var customerData = {
+                id: id ? parseInt(id) : 0,
+                customerCode: $('#customerCode').val(),
+                customerName: $('#customerName').val(),
+                companyName: $('#companyName').val(),
+                gst: $('#gst').val(),
+                phone: $('#phone').val(),
+                email: $('#email').val(),
+                billingAddress: $('#billingAddress').val(),
+                shippingAddress: $('#shippingAddress').val(),
+                creditLimit: parseFloat($('#creditLimit').val()),
+                openingBalance: parseFloat($('#openingBalance').val()),
+                customerType: $('#customerType').val()
+            };
+
+            var url = id ? '/Customer/Update?id=' + id : '/Customer/Create';
+
+            $.ajax({
+                url: url,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(customerData),
+                success: function(res) {
+                    if (res.succeeded) {
+                        toastr.success(res.message || 'Operation successful.');
+                        $('#customerModal').modal('hide');
+                        table.ajax.reload();
+                    } else {
+                        toastr.error(res.errors.join('<br>') || 'Error occurred.');
+                    }
+                }
+            });
+        }
+
+        function deleteCustomer(id) {
+            if (confirm("Are you sure you want to delete this customer?")) {
+                $.post('/Customer/Delete', { id: id }, function(res) {
+                    if (res.succeeded) {
+                        toastr.success('Customer deleted successfully.');
+                        table.ajax.reload();
+                    } else {
+                        toastr.error(res.errors.join('<br>') || 'Failed to delete customer.');
+                    }
+                });
+            }
+        }
+    </script>
+}
